@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuth';
 import { Mail, Lock, User, ArrowRight, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { getErrorMessage } from '../../lib/errors';
 
 const LoginPage: React.FC = () => {
     const [isLogin, setIsLogin] = useState(true);
@@ -40,8 +41,8 @@ const LoginPage: React.FC = () => {
                     setIsLogin(true);
                 }
             }
-        } catch (error: any) {
-            toast.error(error.message || 'An error occurred');
+        } catch (error) {
+            toast.error(getErrorMessage(error, 'An error occurred'));
         } finally {
             setLoading(false);
         }

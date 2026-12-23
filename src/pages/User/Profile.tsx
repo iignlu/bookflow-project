@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuth';
 import {
     Mail,
     Shield,
@@ -15,6 +15,7 @@ import {
 import { format, parseISO } from 'date-fns';
 import { supabase } from '../../lib/supabase';
 import toast from 'react-hot-toast';
+import { getErrorMessage } from '../../lib/errors';
 import { getUserAppointments } from '../../services/api';
 import { Appointment } from '../../lib/supabase';
 
@@ -55,8 +56,8 @@ const UserProfile: React.FC = () => {
             setEditing(false);
             // Reload the page to get updated profile
             window.location.reload();
-        } catch (error: any) {
-            toast.error(error.message || 'Failed to update profile');
+        } catch (error) {
+            toast.error(getErrorMessage(error, 'Failed to update profile'));
         } finally {
             setSaving(false);
         }

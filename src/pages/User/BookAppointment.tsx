@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuth';
 import {
     Calendar,
     Clock,
@@ -13,10 +13,11 @@ import {
     Loader2,
     AlertCircle
 } from 'lucide-react';
-import { getAvailableTimeSlots, createAppointment, uploadFile, getUserBookingsForDate } from '../../services/api';
+import { getAvailableTimeSlots, createAppointment, uploadFile, isAllowedFile, MAX_FILE_SIZE, getUserBookingsForDate } from '../../services/api';
 import { TimeSlot } from '../../lib/supabase';
 import { format, addDays, startOfWeek, parseISO, isSameDay, isToday, isBefore } from 'date-fns';
 import toast from 'react-hot-toast';
+import { getErrorMessage } from '../../lib/errors';
 
 const BookAppointment: React.FC = () => {
     const { user } = useAuth();
@@ -101,7 +102,11 @@ const BookAppointment: React.FC = () => {
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const selectedFile = e.target.files?.[0];
         if (selectedFile) {
-            if (selectedFile.size > 5 * 1024 * 1024) { // 5MB limit
+            if (!isAllowedFile(selectedFile)) {
+                toast.error('Only PDF, Word, JPG and PNG files are allowed');
+                return;
+            }
+            if (selectedFile.size > MAX_FILE_SIZE) {
                 toast.error('File size must be less than 5MB');
                 return;
             }
@@ -114,19 +119,19 @@ const BookAppointment: React.FC = () => {
 
         setSubmitting(true);
         try {
-            let fileUrl: string | undefined;
+            let filePath: string | undefined;
 
             if (file) {
-                fileUrl = await uploadFile(file, user.id);
+                filePath = await uploadFile(file, user.id);
             }
 
-            await createAppointment(user.id, selectedSlot.id, notes || undefined, fileUrl);
+            await createAppointment(user.id, selectedSlot.id, notes || undefined, filePath);
 
             toast.success('Appointment booked successfully!');
             navigate('/appointments');
-        } catch (error: any) {
+        } catch (error) {
             console.error('Error booking appointment:', error);
-            toast.error(error.message || 'Failed to book appointment');
+            toast.error(getErrorMessage(error, 'Failed to book appointment'));
         } finally {
             setSubmitting(false);
         }

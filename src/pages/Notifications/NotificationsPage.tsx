@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useAuth } from '../../contexts/AuthContext';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '../../contexts/useAuth';
 import {
     Bell,
     Calendar,
@@ -23,7 +23,7 @@ const NotificationsPage: React.FC = () => {
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(true);
 
-    const fetchNotifications = async () => {
+    const fetchNotifications = useCallback(async () => {
         if (!user) return;
 
         try {
@@ -34,7 +34,7 @@ const NotificationsPage: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [user]);
 
     useEffect(() => {
         fetchNotifications();
@@ -50,7 +50,7 @@ const NotificationsPage: React.FC = () => {
                 subscription.unsubscribe();
             };
         }
-    }, [user]);
+    }, [user, fetchNotifications]);
 
     const handleMarkAsRead = async (id: string) => {
         try {

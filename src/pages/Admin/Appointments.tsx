@@ -5,14 +5,15 @@ import {
     CheckCircle,
     XCircle,
     Search,
-    ExternalLink,
     FileText,
     Loader2
 } from 'lucide-react';
 import { getAppointments, updateAppointmentStatus, subscribeToAppointments } from '../../services/api';
+import AttachmentButton from '../../components/AttachmentButton';
 import { Appointment } from '../../lib/supabase';
 import { format, parseISO } from 'date-fns';
 import toast from 'react-hot-toast';
+import { getErrorMessage } from '../../lib/errors';
 
 const AdminAppointments: FC = () => {
     const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -52,9 +53,9 @@ const AdminAppointments: FC = () => {
             await updateAppointmentStatus(id, status);
             toast.success(`Appointment ${status === 'confirmed' ? 'confirmed' : 'cancelled'} successfully`);
             fetchAppointments();
-        } catch (error: any) {
+        } catch (error) {
             console.error('Error updating appointment:', error);
-            toast.error(error.message || 'Failed to update appointment');
+            toast.error(getErrorMessage(error, 'Failed to update appointment'));
         } finally {
             setUpdatingId(null);
         }
@@ -221,7 +222,7 @@ const AdminAppointments: FC = () => {
                             </div>
 
                             {/* Notes & Attachment */}
-                            {(apt.notes || apt.file_url) && (
+                            {(apt.notes || apt.file_path) && (
                                 <div className="mt-4 pt-4 border-t border-white/10 flex flex-wrap gap-4">
                                     {apt.notes && (
                                         <div className="flex items-start gap-2">
@@ -229,17 +230,7 @@ const AdminAppointments: FC = () => {
                                             <p className="text-sm text-white/60">{apt.notes}</p>
                                         </div>
                                     )}
-                                    {apt.file_url && (
-                                        <a
-                                            href={apt.file_url}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="flex items-center gap-2 text-sm text-primary-400 hover:text-primary-300"
-                                        >
-                                            <ExternalLink className="w-4 h-4" />
-                                            View Attachment
-                                        </a>
-                                    )}
+                                    {apt.file_path && <AttachmentButton path={apt.file_path} />}
                                 </div>
                             )}
                         </div>

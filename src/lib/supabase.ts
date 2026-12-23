@@ -35,7 +35,7 @@ export interface Appointment {
     time_slot_id: string;
     status: 'pending' | 'confirmed' | 'cancelled';
     notes: string | null;
-    file_url: string | null;
+    file_path: string | null; // object path in the private "attachments" bucket
     created_at: string;
     // Joined data
     user?: User;

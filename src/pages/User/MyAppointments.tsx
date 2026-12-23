@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { useAuth } from '../../contexts/AuthContext';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '../../contexts/useAuth';
 import {
     Calendar,
     Clock,
     FileText,
-    ExternalLink,
     X,
     CheckCircle,
     AlertCircle,
@@ -12,9 +11,11 @@ import {
     Loader2
 } from 'lucide-react';
 import { getUserAppointments, cancelAppointment, subscribeToAppointments } from '../../services/api';
+import AttachmentButton from '../../components/AttachmentButton';
 import { Appointment } from '../../lib/supabase';
 import { format, parseISO, isPast } from 'date-fns';
 import toast from 'react-hot-toast';
+import { getErrorMessage } from '../../lib/errors';
 
 const MyAppointments: React.FC = () => {
     const { user } = useAuth();
@@ -23,7 +24,7 @@ const MyAppointments: React.FC = () => {
     const [cancellingId, setCancellingId] = useState<string | null>(null);
     const [filter, setFilter] = useState<'all' | 'upcoming' | 'past'>('all');
 
-    const fetchAppointments = async () => {
+    const fetchAppointments = useCallback(async () => {
         if (!user) return;
 
         try {
@@ -35,14 +36,14 @@ const MyAppointments: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [user]);
 
     useEffect(() => {
         fetchAppointments();
 
         // Subscribe to real-time updates
         const subscription = subscribeToAppointments((payload) => {
-            if (payload.new?.user_id === user?.id || payload.old?.user_id === user?.id) {
+            if ('user_id' in payload.new && payload.new.user_id === user?.id) {
                 fetchAppointments();
             }
         });
@@ -50,7 +51,7 @@ const MyAppointments: React.FC = () => {
         return () => {
             subscription.unsubscribe();
         };
-    }, [user]);
+    }, [user, fetchAppointments]);
 
     const handleCancel = async (id: string) => {
         if (!confirm('Are you sure you want to cancel this appointment?')) return;
@@ -60,9 +61,9 @@ const MyAppointments: React.FC = () => {
             await cancelAppointment(id);
             toast.success('Appointment cancelled successfully');
             fetchAppointments();
-        } catch (error: any) {
+        } catch (error) {
             console.error('Error cancelling appointment:', error);
-            toast.error(error.message || 'Failed to cancel appointment');
+            toast.error(getErrorMessage(error, 'Failed to cancel appointment'));
         } finally {
             setCancellingId(null);
         }
@@ -195,17 +196,7 @@ const MyAppointments: React.FC = () => {
                                             </div>
                                         )}
 
-                                        {appointment.file_url && (
-                                            <a
-                                                href={appointment.file_url}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="mt-3 inline-flex items-center gap-2 text-sm text-primary-400 hover:text-primary-300"
-                                            >
-                                                <ExternalLink className="w-4 h-4" />
-                                                View Attachment
-                                            </a>
-                                        )}
+                                        {appointment.file_path && <AttachmentButton path={appointment.file_path} className="mt-3" />}
                                     </div>
                                 </div>
 
