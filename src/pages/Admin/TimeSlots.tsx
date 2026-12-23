@@ -16,6 +16,7 @@ import { getTimeSlots, createBulkTimeSlots, deleteTimeSlot, updateTimeSlot, subs
 import { TimeSlot } from '../../lib/supabase';
 import { format, addDays, startOfWeek, parseISO, isSameDay, isBefore, startOfDay, getDay, addWeeks } from 'date-fns';
 import toast from 'react-hot-toast';
+import { getErrorMessage } from '../../lib/errors';
 
 // Custom function for Friday/Saturday weekend (Middle East)
 const isWeekendDay = (date: Date): boolean => {
@@ -108,9 +109,9 @@ const AdminTimeSlots: React.FC = () => {
             setSelectedTimes([]);
             setShowAddModal(false);
             fetchTimeSlots();
-        } catch (error: any) {
+        } catch (error) {
             console.error('Error creating time slots:', error);
-            toast.error(error.message || 'Failed to add time slots');
+            toast.error(getErrorMessage(error, 'Failed to add time slots'));
         } finally {
             setCreating(false);
         }
@@ -154,9 +155,9 @@ const AdminTimeSlots: React.FC = () => {
             toast.success(`${slots.length} time slots generated successfully!`);
             setShowAutoGenerateModal(false);
             fetchTimeSlots();
-        } catch (error: any) {
+        } catch (error) {
             console.error('Error auto-generating slots:', error);
-            toast.error(error.message || 'Failed to auto-generate slots');
+            toast.error(getErrorMessage(error, 'Failed to auto-generate slots'));
         } finally {
             setGenerating(false);
         }
@@ -170,9 +171,9 @@ const AdminTimeSlots: React.FC = () => {
             await deleteTimeSlot(id);
             toast.success('Time slot deleted');
             fetchTimeSlots();
-        } catch (error: any) {
+        } catch (error) {
             console.error('Error deleting time slot:', error);
-            toast.error(error.message || 'Failed to delete time slot');
+            toast.error(getErrorMessage(error, 'Failed to delete time slot'));
         } finally {
             setDeletingId(null);
         }
@@ -184,9 +185,9 @@ const AdminTimeSlots: React.FC = () => {
             await updateTimeSlot(slot.id, !slot.available);
             toast.success(`Slot ${slot.available ? 'disabled' : 'enabled'}`);
             fetchTimeSlots();
-        } catch (error: any) {
+        } catch (error) {
             console.error('Error toggling slot:', error);
-            toast.error(error.message || 'Failed to update slot');
+            toast.error(getErrorMessage(error, 'Failed to update slot'));
         } finally {
             setTogglingId(null);
         }

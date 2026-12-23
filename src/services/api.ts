@@ -1,3 +1,4 @@
+import { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { supabase, TimeSlot, Appointment, Notification } from '../lib/supabase';
 
 // ==================== TIME SLOTS ====================
@@ -80,7 +81,7 @@ export const getUserBookingsForDate = async (userId: string, date: string) => {
     if (error) throw error;
 
     // Filter appointments for the specific date
-    const bookingsForDate = (data || []).filter((apt: any) =>
+    const bookingsForDate = ((data || []) as Appointment[]).filter((apt) =>
         apt.time_slot && apt.time_slot.date === date
     );
 
@@ -166,21 +167,20 @@ export const getUserAppointments = async (userId: string) => {
     return data as Appointment[];
 };
 
+// The database marks the slot as taken, sets the status to pending and notifies the user.
 export const createAppointment = async (
     userId: string,
     timeSlotId: string,
     notes?: string,
-    fileUrl?: string
+    filePath?: string
 ) => {
-    // Start a transaction by first creating the appointment
-    const { data: appointment, error: appointmentError } = await supabase
+    const { data, error } = await supabase
         .from('appointments')
         .insert({
             user_id: userId,
             time_slot_id: timeSlotId,
-            status: 'pending',
             notes: notes || null,
-            file_url: fileUrl || null,
+            file_path: filePath || null,
         })
         .select(`
       *,
@@ -188,27 +188,11 @@ export const createAppointment = async (
     `)
         .single();
 
-    if (appointmentError) throw appointmentError;
-
-    // Mark time slot as unavailable
-    const { error: slotError } = await supabase
-        .from('time_slots')
-        .update({ available: false })
-        .eq('id', timeSlotId);
-
-    if (slotError) throw slotError;
-
-    // Create notification for user
-    await createNotification(
-        userId,
-        'Appointment Booked',
-        `Your appointment has been booked for ${appointment.time_slot?.date} at ${appointment.time_slot?.time}. Status: Pending confirmation.`,
-        'booking'
-    );
-
-    return appointment as Appointment;
+    if (error) throw error;
+    return data as Appointment;
 };
 
+// The database frees the slot on cancellation and notifies the user.
 export const updateAppointmentStatus = async (
     id: string,
     status: 'pending' | 'confirmed' | 'cancelled'
@@ -225,27 +209,6 @@ export const updateAppointmentStatus = async (
         .single();
 
     if (error) throw error;
-
-    // If cancelled, make the time slot available again
-    if (status === 'cancelled' && data.time_slot_id) {
-        await supabase
-            .from('time_slots')
-            .update({ available: true })
-            .eq('id', data.time_slot_id);
-    }
-
-    // Create notification for user
-    const notificationType = status === 'confirmed' ? 'confirmation' : 'cancellation';
-    const message = status === 'confirmed'
-        ? `Your appointment for ${data.time_slot?.date} at ${data.time_slot?.time} has been confirmed!`
-        : `Your appointment for ${data.time_slot?.date} at ${data.time_slot?.time} has been cancelled.`;
-
-    await createNotification(
-        data.user_id,
-        status === 'confirmed' ? 'Appointment Confirmed' : 'Appointment Cancelled',
-        message,
-        notificationType
-    );
 
     return data as Appointment;
 };
@@ -278,28 +241,6 @@ export const getUnreadNotificationsCount = async (userId: string) => {
     return count || 0;
 };
 
-export const createNotification = async (
-    userId: string,
-    title: string,
-    message: string,
-    type: 'booking' | 'confirmation' | 'cancellation' | 'reminder'
-) => {
-    const { data, error } = await supabase
-        .from('notifications')
-        .insert({
-            user_id: userId,
-            title,
-            message,
-            type,
-            read: false,
-        })
-        .select()
-        .single();
-
-    if (error) throw error;
-    return data as Notification;
-};
-
 export const markNotificationAsRead = async (id: string) => {
     const { data, error } = await supabase
         .from('notifications')
@@ -322,32 +263,56 @@ export const markAllNotificationsAsRead = async (userId: string) => {
     if (error) throw error;
 };
 
-// ==================== FILE UPLOAD ====================
+// ==================== ATTACHMENTS ====================
 
+// Keep in step with the bucket in supabase/schema.sql, which enforces the limits.
+export const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+const FILE_TYPES: Record<string, string> = {
+    pdf: 'application/pdf',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+};
+
+const getFileExtension = (file: File) => file.name.split('.').pop()?.toLowerCase() ?? '';
+
+export const isAllowedFile = (file: File) => getFileExtension(file) in FILE_TYPES;
+
+/** Uploads to the user's own folder and returns the object path. */
 export const uploadFile = async (file: File, userId: string) => {
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${userId}/${Date.now()}.${fileExt}`;
+    const extension = getFileExtension(file);
+    const path = `${userId}/${Date.now()}.${extension}`;
 
-    const { error } = await supabase.storage
-        .from('attachments')
-        .upload(fileName, file);
+    // Some systems report no type for Word files, so set it from the extension.
+    const body = new Blob([file], { type: FILE_TYPES[extension] });
+    const { error } = await supabase.storage.from('attachments').upload(path, body);
 
     if (error) throw error;
+    return path;
+};
 
-    const { data: urlData } = supabase.storage
-        .from('attachments')
-        .getPublicUrl(fileName);
-
-    return urlData.publicUrl;
+/** The bucket is private: files open through a URL that expires after a minute. */
+export const getAttachmentUrl = async (path: string) => {
+    const { data, error } = await supabase.storage.from('attachments').createSignedUrl(path, 60);
+    if (error) throw error;
+    return data.signedUrl;
 };
 
 // ==================== REAL-TIME SUBSCRIPTIONS ====================
 
+// Channels with the same name are shared, and one subscriber leaving would close
+// it for the others, so every subscription gets its own name.
+let channelCount = 0;
+const channelName = (name: string) => `${name}-${++channelCount}`;
+
 export const subscribeToAppointments = (
-    callback: (payload: any) => void
+    callback: (payload: RealtimePostgresChangesPayload<Appointment>) => void
 ) => {
     return supabase
-        .channel('appointments-changes')
+        .channel(channelName('appointments-changes'))
         .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'appointments' },
@@ -357,10 +322,10 @@ export const subscribeToAppointments = (
 };
 
 export const subscribeToTimeSlots = (
-    callback: (payload: any) => void
+    callback: (payload: RealtimePostgresChangesPayload<TimeSlot>) => void
 ) => {
     return supabase
-        .channel('timeslots-changes')
+        .channel(channelName('timeslots-changes'))
         .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'time_slots' },
@@ -371,10 +336,10 @@ export const subscribeToTimeSlots = (
 
 export const subscribeToNotifications = (
     userId: string,
-    callback: (payload: any) => void
+    callback: (payload: RealtimePostgresChangesPayload<Notification>) => void
 ) => {
     return supabase
-        .channel('notifications-changes')
+        .channel(channelName('notifications-changes'))
         .on(
             'postgres_changes',
             {

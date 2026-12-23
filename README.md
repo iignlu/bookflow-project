@@ -1,134 +1,161 @@
-📅 BookFlow - Appointment Booking System
+# BookFlow
 
-A modern, full-featured appointment booking web application built with React, TypeScript, and Supabase.
+An appointment booking app with separate user and admin dashboards, built with React 19, TypeScript, Tailwind CSS and Supabase.
 
-🌐 Live Demo: https://appbookflow.netlify.app/
+**Demo:** <https://appbookflow.netlify.app/>
 
-✨ Features
-🔐 Authentication
-Email/password signup and login with Supabase Auth
-Protected routes for authenticated users
-Role-based access control (Admin/User)
-👤 User Features
-Dashboard: View stats, upcoming appointments, and available slots
-Book Appointment: Interactive calendar with time slot selection
-My Appointments: View, filter, and cancel appointments
-Notifications: Real-time notifications for booking updates
-File Attachments: Upload documents with appointments
-👑 Admin Features
-Admin Dashboard: Comprehensive overview with stats and charts
-Manage Appointments: View all bookings, confirm/cancel appointments
-Manage Time Slots: Add, remove, and view availability calendar
-User Management: View all registered users
-🎨 Design
-Premium glassmorphism UI with gradient accents
-Fully responsive design (mobile-first)
-Smooth animations and transitions
-Dark theme optimized
-Inter font for modern typography
-⚡ Technical Features
-Real-time updates with Supabase subscriptions
-Row Level Security (RLS) for data protection
-Toast notifications for user feedback
-TypeScript for type safety
-Modular React components
-🚀 Live Application
+## Features
 
-👉 Access the app here:
-https://appbookflow.netlify.app/
+**Users**
 
-🚀 Getting Started
-Prerequisites
-Node.js 18+ installed
-A Supabase account (sign up here
-)
-1. Clone and Install
-npm install
-2. Set Up Supabase
-Create a new project at supabase.com
-Go to SQL Editor and run the schema file: supabase/schema.sql
-Go to Settings > API and copy your project URL and anon key
-3. Configure Environment Variables
+- Sign up and log in with email and password
+- See open time slots in a weekly calendar and book one
+- Attach a file to a booking (PDF, Word, JPG or PNG, up to 5 MB)
+- View, filter and cancel appointments
+- Get notifications in real time
 
-Create a .env file in the root directory:
+**Admins**
 
-VITE_SUPABASE_URL=your_supabase_project_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-4. Set Up Storage (Optional - for file uploads)
-Go to Storage in Supabase Dashboard
-Create a new bucket called attachments
-Set the bucket to Public
-Add the storage policies from the schema.sql file
-5. Run the Development Server
+- Dashboard with booking statistics
+- Confirm or cancel any appointment
+- Add, generate, disable and delete time slots
+- View all users
+
+## Tech stack
+
+| Area | Tools |
+| --- | --- |
+| Frontend | React 19, TypeScript 5.9, Vite 7, React Router 7 |
+| Styling | Tailwind CSS 4 |
+| Backend | Supabase: Postgres, Auth, Storage, Realtime |
+| Hosting | Netlify |
+
+## Getting started
+
+### Requirements
+
+- Node.js 20.19 or later in the 20 line, or 22.12 or later
+- A free [Supabase](https://supabase.com/dashboard/sign-up) account
+
+### 1. Get the code
+
+```bash
+git clone https://github.com/iignlu/bookflow-project.git
+cd bookflow-project
+npm ci
+cp .env.example .env
+```
+
+### 2. Create the Supabase project
+
+1. Open the [Supabase dashboard](https://supabase.com/dashboard) and create a project.
+2. Open **SQL Editor**, paste the whole of [`supabase/schema.sql`](supabase/schema.sql) and run it.
+
+The script creates everything the app needs: tables, access policies, triggers, real-time updates, and the private `attachments` bucket with its policies, size limit and allowed file types. There is nothing to set up by hand in **Storage**.
+
+It is safe to run again, and it upgrades a project that has an older version of the schema without deleting rows.
+
+### 3. Set the environment variables
+
+Copy the project URL and the public key from your project's settings in Supabase into `.env`:
+
+| Variable | Value |
+| --- | --- |
+| `VITE_SUPABASE_URL` | Project URL, such as `https://<project-ref>.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | The publishable key, or the legacy `anon` key |
+
+> [!WARNING]
+> Never use a secret or `service_role` key here. Every `VITE_` variable is included in the public JavaScript.
+
+### 4. Set up authentication
+
+In Supabase, open **Authentication → URL Configuration**:
+
+| Setting | Local development | Production |
+| --- | --- | --- |
+| Site URL | `http://localhost:5173` | `https://<your-site>.netlify.app` |
+| Redirect URLs | `http://localhost:5173/**` | `https://<your-site>.netlify.app/**` |
+
+Confirmation emails send people to the **Site URL**, so change it to the production address when you deploy. You can keep both addresses under **Redirect URLs**.
+
+With **Confirm email** on (**Authentication → Sign In / Providers → Email**), new users must open the link in their email before they can log in. Supabase's built-in email service is only meant for testing and sends very few messages per hour. For real users, set up your own SMTP server.
+
+### 5. Start the app
+
+```bash
 npm run dev
+```
 
-The app will be available at http://localhost:5173
+Open <http://localhost:5173>.
 
-6. Create an Admin User
-Sign up through the application
-Go to Supabase Dashboard > Table Editor > users
-Find your user and change role to admin
-📁 Project Structure
+### 6. Make the first admin
+
+The app has no way to grant the admin role, on purpose.
+
+1. Sign up in the app and confirm your email.
+2. Run this in the Supabase **SQL Editor**:
+
+   ```sql
+   UPDATE public.users SET role = 'admin' WHERE email = 'you@example.com';
+   ```
+
+3. Reload the app. Then open **Manage Time Slots** and add some slots, so users have something to book.
+
+## Deploy to Netlify
+
+1. In Netlify, import the GitHub repository.
+2. Set the build command to `npm run build` and the publish directory to `dist`.
+3. Under **Environment variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+4. Deploy, then set the production addresses in Supabase as shown in [step 4](#4-set-up-authentication).
+
+Vite reads the variables at build time, so deploy again after you change them. `public/_redirects` already makes page addresses such as `/dashboard` work on reload.
+
+> [!NOTE]
+> Supabase pauses free projects that are not used for a while. If the site loads but login fails, check in the Supabase dashboard that the project is active.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run build` | Check types and build to `dist` |
+| `npm run preview` | Serve the build locally |
+| `npm run lint` | Run ESLint |
+| `npm run test:db` | Test the schema and policies on a temporary Postgres |
+
+`test:db` needs the PostgreSQL server binaries, for example from `apt install postgresql` or `brew install postgresql`. It does not touch your Supabase project.
+
+## Security model
+
+The browser talks to the database directly, so the rules are enforced in Postgres and not in the interface.
+
+| Data | Visitor | User | Admin |
+| --- | --- | --- | --- |
+| Profiles | No access | Read own, change own name | Read all |
+| Time slots | Read available | Read available and own booked | Full control |
+| Appointments | No access | Book, read own, cancel own | Read all, confirm, cancel |
+| Notifications | No access | Read own, mark as read | Same, and send |
+| Attachments | No access | Upload and read own | Read all |
+
+- **Roles:** new accounts are always `user`. No browser request can change a role.
+- **Double booking:** a unique index allows one active appointment per slot. A cancelled slot can be booked again.
+- **Notifications:** database triggers create them when a booking changes.
+- **Attachments:** the bucket is private and files open through links that expire after one minute.
+
+## Project structure
+
+```text
 src/
-├── components/
-│   ├── Auth/
-│   │   ├── ProtectedRoute.tsx
-│   │   └── AdminRoute.tsx
-│   └── Layout/
-│       └── Layout.tsx
-├── contexts/
-│   └── AuthContext.tsx
-├── lib/
-│   └── supabase.ts
-├── pages/
-│   ├── Admin/
-│   ├── Auth/
-│   ├── Notifications/
-│   └── User/
-├── services/
-│   └── api.ts
-├── App.tsx
-├── main.tsx
-└── index.css
-🗄️ Database Schema
-Tables
-Table	Description
-users	User profiles with roles (admin/user)
-time_slots	Available appointment slots
-appointments	Booked appointments
-notifications	In-app notifications
-Relationships
-appointments.user_id → users.id
-appointments.time_slot_id → time_slots.id
-notifications.user_id → users.id
-🔒 Security
-Row Level Security (RLS) enabled on all tables
-Role-based access (admin vs user)
-Protected frontend routes
-🛠️ Tech Stack
-React 18 + TypeScript + Vite
-Tailwind CSS
-Supabase (Auth, DB, Storage, Realtime)
-date-fns
-react-hot-toast
-🚀 Deployment
-Production Build
-npm run build
-Platforms
-Vercel
-Netlify (current live deployment)
+├── components/      Layout, route guards, shared components
+├── contexts/        Authentication state
+├── lib/             Supabase client and types
+├── pages/           Admin, Auth, Notifications and User pages
+└── services/api.ts  All database and storage calls
+supabase/
+├── schema.sql       Tables, triggers, policies and storage
+└── tests/           Database tests
+```
 
-🌐 Production URL: https://appbookflow.netlify.app/
+## License
 
-🎯 Future Improvements
-Email notifications
-Calendar integration
-Recurring appointments
-Payments
-SMS reminders
-Multi-language support
-📄 License
-
-MIT License
-
-Built with ❤️ using React & Supabase
+[MIT](LICENSE)
